@@ -16,3 +16,6 @@ views, P photo mode (depth of field), G grade panel. Touch buttons on mobile.
 Maps: Neon City, Harbor, Sakura (signs, fog, lamps and props change).
 Modes: Roam (free drive), Race (countdown, 10 checkpoint gates, timer,
 miss penalty, best time saved), Showroom (room with turntable car, 1/2/3 views).
+Friend Room: Create Room to get a code, friend joins with the code
+(peer-to-peer WebRTC). You see each other's car, map changes sync,
+and starting Race starts it for both.
