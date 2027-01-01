@@ -327,21 +327,65 @@ composer.addPass(new RenderPass(scene,camera));
 let gtao=null;try{gtao=new GTAOPass(scene,camera,innerWidth,innerHeight);
  gtao.updateGtaoMaterial({radius:0.5,distanceExponent:1,thickness:1,scale:1,samples:16});
  gtao.blendIntensity=.75;composer.addPass(gtao);}catch(e){console.warn('GTAO unavailable',e);}
+/* depth prepass (packed) feeding god-ray raymarch + velocity motion blur */
+const depthRT=new THREE.WebGLRenderTarget(innerWidth>>1,innerHeight>>1);
+const depthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+const depthHide=[];scene.traverse(o=>{if(o.isMesh&&(o.material===beamMat||o.material.map===blobTex))depthHide.push(o);});
+depthHide.push(road,rain);
+const lightPos=Array.from({length:8},()=>new THREE.Vector4(0,-99,0,0));
+const lightCol=Array.from({length:8},()=>new THREE.Color(0,0,0));
+const volPass=new ShaderPass({uniforms:{tDiffuse:{value:null},uDepth:{value:depthRT.texture},
+ uInvVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uTime:{value:0},
+ uLights:{value:lightPos},uLightCols:{value:lightCol},uStrength:{value:.5},
+ uRes:{value:new THREE.Vector2(innerWidth,innerHeight)}},
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D tDiffuse,uDepth;uniform mat4 uInvVP;uniform vec3 uCamPos;
+  uniform float uTime,uStrength;uniform vec4 uLights[8];uniform vec3 uLightCols[8];uniform vec2 uRes;varying vec2 vUv;
+  float unpackDepth(vec4 v){return dot(v,vec4(1.,1./255.,1./65025.,1./16581375.));}
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float vnoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   float n000=hash(i.xy+i.z*17.),n100=hash(i.xy+vec2(1,0)+i.z*17.),n010=hash(i.xy+vec2(0,1)+i.z*17.),n110=hash(i.xy+vec2(1,1)+i.z*17.);
+   float n001=hash(i.xy+(i.z+1.)*17.),n101=hash(i.xy+vec2(1,0)+(i.z+1.)*17.),n011=hash(i.xy+vec2(0,1)+(i.z+1.)*17.),n111=hash(i.xy+vec2(1,1)+(i.z+1.)*17.);
+   return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);}
+  void main(){
+   vec3 base=texture2D(tDiffuse,vUv).rgb;
+   vec2 huv=floor(vUv*uRes*.5)/(uRes*.5);                       // half-resolution volumetric term
+   float depth=unpackDepth(texture2D(uDepth,huv));
+   vec4 wp=uInvVP*vec4(huv*2.-1.,depth*2.-1.,1.);vec3 world=wp.xyz/wp.w;
+   vec3 dir=world-uCamPos;float dist=min(length(dir),58.);dir=normalize(dir);
+   float stepLen=dist/24.;float jitter=hash(huv*uRes+fract(uTime)*913.)*stepLen;  // jitter hides banding
+   vec3 acc=vec3(0.);
+   for(int i=0;i<24;i++){vec3 p=uCamPos+dir*(jitter+float(i)*stepLen);   // 24-step raymarch to depth
+    float density=.55+.75*vnoise(p*.14+vec3(0.,uTime*.05,uTime*.11));      // slow-moving fog noise
+    for(int j=0;j<8;j++){vec3 lv=uLights[j].xyz-p;float d2=dot(lv,lv);
+     float att=uLights[j].w/(1.+d2*.055);
+     float phase=.35+.65*pow(max(dot(dir,normalize(lv)),0.),3.);          // forward scattering
+     acc+=uLightCols[j]*att*phase*density;}}
+   acc*=stepLen*uStrength*.028;
+   gl_FragColor=vec4(base+acc,1.);}`});
+composer.addPass(volPass);
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.55,.65,1.0); // threshold 1, half res
 composer.addPass(bloom);
 const gradePass=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0},uExposure:{value:1.12},
  uContrast:{value:1.08},uTeal:{value:.10},uWarm:{value:.09},uVignette:{value:.38},uGrain:{value:.035},
- uGradeOn:{value:1},uSpeed:{value:0},uDOF:{value:0},uRes:{value:new THREE.Vector2(innerWidth,innerHeight)}},
+ uGradeOn:{value:1},uSpeed:{value:0},uDOF:{value:0},uDepth:{value:depthRT.texture},uInvVP:{value:new THREE.Matrix4()},uPrevVP:{value:new THREE.Matrix4()},uVelOn:{value:1},uRes:{value:new THREE.Vector2(innerWidth,innerHeight)}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform sampler2D tDiffuse;uniform float uTime,uExposure,uContrast,uTeal,uWarm,uVignette,uGrain,uGradeOn,uSpeed,uDOF;
-  uniform vec2 uRes;varying vec2 vUv;
+  uniform vec2 uRes;uniform sampler2D uDepth;uniform mat4 uInvVP,uPrevVP;uniform float uVelOn;varying vec2 vUv;
+  float unpackDepth(vec4 v){return dot(v,vec4(1.,1./255.,1./65025.,1./16581375.));}
   vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   void main(){
    vec2 c=vUv-.5;float r=length(c);
    vec3 col=vec3(0.);float wsum=0.;
-   for(int i=0;i<12;i++){float t=float(i)/11.;                       // 12-sample velocity/radial motion blur, centre (car) stays sharp
-    vec2 off=c*uSpeed*smoothstep(.06,.55,r)*.16*t;
+   float depth=unpackDepth(texture2D(uDepth,vUv));
+   vec4 wp=uInvVP*vec4(vUv*2.-1.,depth*2.-1.,1.);vec4 pp=uPrevVP*vec4(wp.xyz/wp.w,1.);
+   vec2 vel=(vUv-(pp.xy/pp.w*.5+.5))*uVelOn;                          // velocity buffer: depth + prev/current matrices
+   vel*=smoothstep(.05,.34,r);                                        // followed car (centre) stays sharp
+   if(length(vel)>.09)vel=normalize(vel)*.09;
+   vel=mix(c*uSpeed*smoothstep(.06,.55,r)*.16,vel*2.2,uVelOn);
+   for(int i=0;i<12;i++){float t=float(i)/11.;                       // 12 samples along velocity
+    vec2 off=vel*t;
     vec2 dofOff=vec2(hash(vUv*913.+float(i))- .5,hash(vUv*517.+float(i)*7.)-.5)*uDOF*smoothstep(.18,.7,r)*.02;
     float w=1.-t*.55;col+=texture2D(tDiffuse,vUv-off+dofOff).rgb*w;wsum+=w;}
    col/=wsum;
@@ -380,7 +424,7 @@ document.getElementById('photo').onclick=togglePhoto;
 document.getElementById('quality').onclick=e=>{quality=(quality+1)%3;
  const names=['High','Medium','Low'];e.target.textContent='Quality: '+names[quality];
  renderer.setPixelRatio([Math.min(devicePixelRatio,1.75),1.25,1][quality]);
- bloom.enabled=quality<2;if(gtao)gtao.enabled=quality===0;rain.visible=quality<2;onResize();};
+ bloom.enabled=quality<2;if(gtao)gtao.enabled=quality===0;rain.visible=quality<2;volPass.enabled=quality<2;gradePass.uniforms.uVelOn.value=quality<2?1:0;onResize();};
 const slider=(id,fn)=>document.getElementById(id).addEventListener('input',e=>fn(parseFloat(e.target.value)));
 slider('gExp',v=>gradePass.uniforms.uExposure.value=v);slider('gCon',v=>gradePass.uniforms.uContrast.value=v);
 slider('gTeal',v=>gradePass.uniforms.uTeal.value=v);slider('gWarm',v=>gradePass.uniforms.uWarm.value=v);
@@ -388,7 +432,7 @@ slider('gVig',v=>gradePass.uniforms.uVignette.value=v);slider('gGrain',v=>gradeP
 slider('gBloom',v=>bloom.strength=v);
 function onResize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
- gradePass.uniforms.uRes.value.set(innerWidth,innerHeight);}
+ gradePass.uniforms.uRes.value.set(innerWidth,innerHeight);volPass.uniforms.uRes.value.set(innerWidth,innerHeight);depthRT.setSize(innerWidth>>1,innerHeight>>1);}
 addEventListener('resize',onResize);
 
 const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0,fps=60,worldZ=0;
@@ -442,12 +486,27 @@ function animate(){requestAnimationFrame(animate);
  // environment capture from the actual street, car hidden, every ~0.5s
  if(frame%30===0&&quality<2){car.visible=false;cubeCam.position.set(car.position.x,.8,0);
   cubeCam.update(renderer,scene);car.visible=true;}
+ // depth prepass + volumetric/velocity uniforms
+ camera.updateMatrixWorld();
+ const vp=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ const invVP=vp.clone().invert();
+ volPass.uniforms.uInvVP.value.copy(invVP);volPass.uniforms.uCamPos.value.copy(camera.position);
+ volPass.uniforms.uTime.value=t;
+ gradePass.uniforms.uInvVP.value.copy(invVP);
+ lightPos[0].set(car.position.x-.58,.68,-2.4,26);lightCol[0].setRGB(1,.9,.7);
+ lightPos[1].set(car.position.x+.58,.68,-2.4,26);lightCol[1].setRGB(1,.9,.7);
+ sorted.slice(0,6).forEach((o,i)=>{lightPos[i+2].set(o.p.x,o.p.y,o.p.z,15);lightCol[i+2].copy(o.s.color);});
+ if(quality<2){for(const o of depthHide)o.visible=false;
+  scene.overrideMaterial=depthMat;renderer.setRenderTarget(depthRT);
+  renderer.render(scene,camera);renderer.setRenderTarget(null);scene.overrideMaterial=null;
+  for(const o of depthHide)o.visible=true;}
  composer.render();
+ gradePass.uniforms.uPrevVP.value.copy(vp);
  document.getElementById('kmh').textContent=Math.round(Math.abs(speed)*3.6);
  fpsT+=dt;fpsN++;if(fpsT>.5){fps=Math.round(fpsN/fpsT);fpsT=0;fpsN=0;
   document.getElementById('perf').textContent=
    `${fps} fps · ${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles/1000).toFixed(0)}k tris\n`+
-   `reflection ½res · bloom ½res · god-ray cones · GTAO ${gtao&&gtao.enabled?'on':'off'}`;}
+   `reflection ½res · bloom ½res · god-ray raymarch 24 · velocity blur · GTAO ${gtao&&gtao.enabled?'on':'off'}`;}
 }
 animate();
 </script></body></html>
