@@ -1,0 +1,14 @@
+# Neon Night Drive
+
+A Three.js night-driving game built from scratch: hard-surface detailed car
+(lofted shell, panel gaps, mesh grille, slatted vents, roof scoop, mirrors,
+rear wing, diffuser, exhaust, housing/ring/lens lamps), clear-coat paint with
+a CubeCamera environment captured from the street, wet-road planar reflections
+with puddle mask and Fresnel, neon bloom (threshold 1, HDR), volumetric
+headlight/street-lamp cones with rain, speed-based motion blur + FOV widening,
+GTAO + contact shadows + following shadow camera, surface imperfection
+(dirt, cracks, tyre marks, worn lane lines), spring chase camera with lean,
+and an ACES teal/orange colour grade with sliders (press G).
+
+Controls: WASD / arrows to drive, Space brake, 1/2/3/4 = Back/Side/Front/Drive
+views, P photo mode (depth of field), G grade panel. Touch buttons on mobile.
