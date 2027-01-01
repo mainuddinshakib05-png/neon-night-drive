@@ -19,3 +19,16 @@ miss penalty, best time saved), Showroom (room with turntable car, 1/2/3 views).
 Friend Room: Create Room to get a code, friend joins with the code
 (peer-to-peer WebRTC). You see each other's car, map changes sync,
 and starting Race starts it for both.
+
+Big upgrade (prompt pack): 5 cars + garage (paint, wing, engine/brake/tire
+upgrades, credits/XP/level saved), vehicle physics (gears, RPM, acceleration
+curves, braking/reverse, handbrake drift + tire smoke, wet grip, weight
+transfer, suspension), AI traffic with lane keeping and collisions, 5 AI race
+opponents with position tracking, 5 maps (Neon City, Harbor, Sakura, Mountain,
+Countryside), weather (rain/clear/storm thunder) and day/dusk/night, engine
+audio that follows RPM, minimap, RPM/gear HUD, chase/close/hood/cockpit
+cameras (C), manual gears (M, Shift/Ctrl), pause (Esc), Ultra quality,
+mobile handbrake, Friend Room leave button.
+Honest limits: cars are procedural variants of one detailed model (not GLB
+assets), world is themed endless streets per map (not one connected open
+world), multiplayer is peer-to-peer prototype (no authoritative server).
