@@ -12,6 +12,10 @@
  button.on{background:#ff2e88;border-color:#ff8fbd;color:#fff}
  #speed{right:20px;bottom:18px;text-align:right} #speed b{font-size:44px} #speed span{opacity:.8}
  #help{left:18px;bottom:16px;font-size:12px;line-height:1.55;opacity:.85}
+ #maps{left:18px;top:112px;display:flex;gap:6px;flex-wrap:wrap;max-width:46vw}
+ #modes{left:18px;top:150px;display:flex;gap:6px;flex-wrap:wrap}
+ #raceHud{top:64px;left:50%;transform:translateX(-50%);text-align:center;font-size:15px;font-weight:800;letter-spacing:.08em}
+ #count{top:38%;left:50%;transform:translate(-50%,-50%);font-size:92px;font-weight:900;color:#ff2e88}
  #perf{left:18px;top:76px;font-size:11px;opacity:.75;white-space:pre}
  #grade{right:16px;top:64px;width:190px;background:rgba(5,10,18,.72);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 12px;font-size:11px;display:none;backdrop-filter:blur(10px)}
  #grade label{display:flex;justify-content:space-between;align-items:center;margin:7px 0;gap:8px} #grade input{width:96px}
@@ -24,6 +28,9 @@
 <canvas id="c"></canvas>
 <div class="hud" id="title"><b>NEON NIGHT DRIVE</b><span>Wet street · clear-coat car · volumetric rain</span></div>
 <div class="hud" id="perf"></div>
+<div class="hud" id="maps"><button data-map="city" class="on">🌃 Neon City</button><button data-map="harbor">⚓ Harbor</button><button data-map="sakura">🌸 Sakura</button></div>
+<div class="hud" id="modes"><button data-mode="roam" class="on">Roam</button><button data-mode="race">🏁 Race</button><button data-mode="room">Showroom</button></div>
+<div class="hud" id="raceHud"></div><div class="hud" id="count"></div>
 <div class="hud" id="views">
  <button data-view="back">Back</button><button data-view="side">Side</button><button data-view="front">Front</button>
  <button data-view="drive" class="on">Drive</button><button id="photo">Photo</button><button id="quality">Quality: High</button>
@@ -271,7 +278,7 @@ for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(4.4,.16,340),
 /* ---------- street: buildings, neon signs, lamps (recycled segments) ---------- */
 const SIGNS=[['RAMEN','#ff2e88'],['HOTEL','#22d3ee'],['BAR 99','#facc15'],['CLUB NEON','#a855f7'],
  ['24H MART','#34d399'],['KARAOKE','#fb7185'],['GARAGE','#60a5fa'],['NOODLE','#f97316'],['CINEMA','#e879f9'],['CAFE','#2dd4bf']];
-const signMeshes=[],segments=[];
+const signMeshes=[],segments=[],lampBulbs=[],themeProps=[];
 const facadeMats=['#141a26','#1a1622','#101820','#1c1a18','#121c1e'].map(c=>
  new THREE.MeshStandardMaterial({map:facadeTex(c),roughness:.88,roughnessMap:roughTex,
   emissive:0xffffff,emissiveMap:facadeTex(c),emissiveIntensity:.55}));
@@ -289,7 +296,13 @@ function makeSegment(z){const g=new THREE.Group();g.position.z=z;
   lampPost.position.set(s*6.9,2.8,-8);lampPost.castShadow=true;g.add(lampPost);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),
    new THREE.MeshBasicMaterial({color:new THREE.Color(2.6,2.1,1.3)}));
-  bulb.position.set(s*6.55,5.65,-8);g.add(bulb);
+  bulb.position.set(s*6.55,5.65,-8);g.add(bulb);lampBulbs.push(bulb);
+  const prop=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.15,3.4),
+   new THREE.MeshStandardMaterial({color:0x24303c,roughness:.8,metalness:.3}));
+  prop.position.set(s*8.9,.72,4.5);prop.castShadow=true;g.add(prop);themeProps.push(prop);
+  const lantern=new THREE.Mesh(new THREE.SphereGeometry(.30,14,10),
+   new THREE.MeshBasicMaterial({color:new THREE.Color(2.4,.75,1.15)}));
+  lantern.position.set(s*6.7,3.6,4.5);lantern.visible=false;g.add(lantern);themeProps.push(lantern);
   const cone=new THREE.Mesh(new THREE.ConeGeometry(2.5,5.6,20,1,true),beamMat);
   cone.position.set(s*6.55,2.85,-8);g.add(cone);
   const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),
@@ -299,7 +312,7 @@ function makeSegment(z){const g=new THREE.Group();g.position.z=z;
  scene.add(g);segments.push(g);return g;}
 for(let i=0;i<14;i++)makeSegment(16-i*19);
 // parked cars (dark silhouettes w/ contact shadows) for street life
-for(let i=0;i<7;i++){const p=new THREE.Group();const s=i%2?1:-1;
+const parkedCars=[];for(let i=0;i<7;i++){const p=new THREE.Group();parkedCars.push(p);const s=i%2?1:-1;
  const b=loft(SECTIONS,new THREE.MeshStandardMaterial({color:[0x1c2733,0x2b1d24,0x18251f][i%3],roughness:.45,metalness:.5}),'parked',.68);
  const cb=loft([[-1,.58,.8,.9],[-.4,.68,.8,1.18],[.5,.66,.8,1.15],[1.2,.55,.82,.94]],glass,'parked-glass',.8);
  p.add(b,cb);const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.7,5.4),
@@ -381,7 +394,7 @@ const gradePass=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0},
    float depth=unpackDepth(texture2D(uDepth,vUv));
    vec4 wp=uInvVP*vec4(vUv*2.-1.,depth*2.-1.,1.);vec4 pp=uPrevVP*vec4(wp.xyz/wp.w,1.);
    vec2 vel=(vUv-(pp.xy/pp.w*.5+.5))*uVelOn;                          // velocity buffer: depth + prev/current matrices
-   vel*=smoothstep(.05,.34,r);                                        // followed car (centre) stays sharp
+   vel*=smoothstep(.05,.34,r)*clamp(uSpeed*5.,0.,1.);  // no smear at standstill/intro                                        // followed car (centre) stays sharp
    if(length(vel)>.09)vel=normalize(vel)*.09;
    vel=mix(c*uSpeed*smoothstep(.06,.55,r)*.16,vel*2.2,uVelOn);
    for(int i=0;i<12;i++){float t=float(i)/11.;                       // 12 samples along velocity
@@ -435,17 +448,91 @@ function onResize(){camera.aspect=innerWidth/innerHeight;camera.updateProjection
  gradePass.uniforms.uRes.value.set(innerWidth,innerHeight);volPass.uniforms.uRes.value.set(innerWidth,innerHeight);depthRT.setSize(innerWidth>>1,innerHeight>>1);}
 addEventListener('resize',onResize);
 
+/* ---------- maps, modes: roam / race / showroom room ---------- */
+const MAPS={
+ city:{bg:0x05070f,fog:0x0a1020,bulb:[2.6,2.1,1.3],prop:0x24303c,lantern:false,
+  signs:SIGNS},
+ harbor:{bg:0x04121a,fog:0x07202c,bulb:[1.4,2.3,2.6],prop:0x7a3b22,lantern:false,
+  signs:[['HARBOR','#22d3ee'],['FERRY','#2dd4bf'],['SEA FOOD','#facc15'],['DOCK 7','#60a5fa'],['MARINA','#34d399'],['PORT BAR','#fb7185']]},
+ sakura:{bg:0x140a16,fog:0x241126,bulb:[2.7,1.5,1.9],prop:0x3a2430,lantern:true,
+  signs:[['SAKURA','#f9a8d4'],['RAMEN','#ff2e88'],['TEA HOUSE','#fda4af'],['HANAMI','#e879f9'],['SUSHI','#fb7185'],['MOCHI','#fbcfe8']]}};
+let currentMap='city',mode='roam';
+function applyMap(name){currentMap=name;const m=MAPS[name];
+ scene.background.set(m.bg);scene.fog.color.set(m.fog);
+ lampBulbs.forEach(b=>b.material.color.setRGB(...m.bulb));
+ themeProps.forEach(p=>{if(p.geometry.type==='SphereGeometry')p.visible=m.lantern;
+  else p.material.color.set(m.prop);});
+ signMeshes.forEach((sm,i)=>{const[txt,col]=m.signs[i%m.signs.length];
+  sm.mesh.material.map=signTex(txt,col);sm.mesh.material.needsUpdate=true;sm.color.set(col);});
+ document.querySelectorAll('#maps button').forEach(b=>b.classList.toggle('on',b.dataset.map===name));}
+document.querySelectorAll('#maps button').forEach(b=>b.onclick=()=>applyMap(b.dataset.map));
+/* showroom room: floor, walls, neon strips, turntable */
+const room=new THREE.Group();room.visible=false;scene.add(room);
+{const floor=new THREE.Mesh(new THREE.CircleGeometry(9,48),
+  new THREE.MeshStandardMaterial({color:0x11151d,roughness:.22,metalness:.65}));
+ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;room.add(floor);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.045,10,64),
+  new THREE.MeshBasicMaterial({color:new THREE.Color(2.4,.35,1.1)}));
+ ring.rotation.x=Math.PI/2;ring.position.y=.03;room.add(ring);
+ const wallMat=new THREE.MeshStandardMaterial({color:0x0c1018,roughness:.9,side:THREE.BackSide});
+ const walls=new THREE.Mesh(new THREE.CylinderGeometry(11,11,7,36,1,true),wallMat);
+ walls.position.y=3.5;room.add(walls);
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(.09,5.6,.09),
+   new THREE.MeshBasicMaterial({color:new THREE.Color(i%2? .3:2.2,i%2?1.9:.4,2.4)}));
+  strip.position.set(Math.cos(a)*10.7,3,Math.sin(a)*10.7);room.add(strip);}
+ const ceil=new THREE.Mesh(new THREE.CircleGeometry(3.2,36),
+  new THREE.MeshBasicMaterial({color:new THREE.Color(1.8,1.9,2.1)}));
+ ceil.rotation.x=Math.PI/2;ceil.position.y=6.4;room.add(ceil);
+ const roomLight=new THREE.PointLight(0xdfeaff,120,30,1.7);roomLight.position.y=5.6;room.add(roomLight);}
+/* race: countdown, checkpoint gates, timer, best time */
+const gate=new THREE.Group();
+{const gm=new THREE.MeshBasicMaterial({color:new THREE.Color(.4,2.6,1.2)});
+ for(const s of[-1,1]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,4.6,10),gm);
+  post.position.set(s*2.3,2.3,0);gate.add(post);}
+ const top=new THREE.Mesh(new THREE.BoxGeometry(4.8,.28,.16),gm);top.position.y=4.6;gate.add(top);}
+gate.visible=false;scene.add(gate);
+let race={on:false,count:0,time:0,cp:0,next:0,gateX:0,penalty:0};
+const raceHud=document.getElementById('raceHud'),countEl=document.getElementById('count');
+function startRace(){race={on:true,count:3.2,time:0,cp:0,next:worldZ+150,gateX:rnd(-2.6,2.6),penalty:0};
+ speed=0;gate.visible=true;}
+function setMode(m){mode=m;
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+ const inRoom=m==='room';room.visible=inRoom;
+ road.visible=!inRoom;rain.visible=!inRoom&&quality<2;gate.visible=m==='race';
+ segments.forEach(g=>g.visible=!inRoom);parkedCars.forEach(p=>p.visible=!inRoom);
+ dashes.forEach(d=>d.visible=!inRoom);
+ if(inRoom){speed=0;car.position.x=0;setView('side');raceHud.textContent='SHOWROOM — 1/2/3 view, car ghurchhe';}
+ else{car.rotation.y=0;raceHud.textContent='';}
+ if(m==='race'){setView('drive');startRace();}
+ if(m==='roam'){race.on=false;raceHud.textContent='';countEl.textContent='';}}
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0,fps=60,worldZ=0;
 const tmpV=new THREE.Vector3();
 function animate(){requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;frame++;
  const gas=(keys.KeyW||keys.ArrowUp)?1:0,brake=(keys.KeyS||keys.ArrowDown||keys.Space)?1:0;
  const left=(keys.KeyA||keys.ArrowLeft)?1:0,right=(keys.KeyD||keys.ArrowRight)?1:0;
- if(view==='drive'&&!photo){speed+=gas*13*dt;speed-=brake*26*dt;speed-=speed*.32*dt;
+ if(view==='drive'&&!photo&&mode!=='room'&&!(mode==='race'&&race.count>0)){speed+=gas*13*dt;speed-=brake*26*dt;speed-=speed*.32*dt;
   speed=THREE.MathUtils.clamp(speed,brake?-7:0,52);}else speed*=Math.pow(.25,dt);
  steer=THREE.MathUtils.lerp(steer,(right-left)*.5,1-Math.pow(.001,dt));
  car.position.x=THREE.MathUtils.clamp(car.position.x+steer*speed*dt*.16,-4.4,4.4);
- car.rotation.y=-steer*Math.min(1,Math.abs(speed)/22)*.55;car.rotation.z=steer*Math.min(1,Math.abs(speed)/30)*.045;
+ if(mode!=='room')car.rotation.y=-steer*Math.min(1,Math.abs(speed)/22)*.55;car.rotation.z=steer*Math.min(1,Math.abs(speed)/30)*.045;
+ if(mode==='room'){car.rotation.y+=dt*.45;speed=0;}
+ if(mode==='race'&&race.on){
+  if(race.count>0){race.count-=dt;speed=0;
+   countEl.textContent=race.count>0.2?Math.ceil(race.count-0.2):'GO!';}
+  else{countEl.textContent='';race.time+=dt;
+   gate.position.set(race.gateX,0,-(race.next-worldZ));
+   if(worldZ>=race.next){const hit=Math.abs(car.position.x-race.gateX)<2.3;
+    if(!hit)race.penalty+=5;race.cp++;
+    if(race.cp>=10){race.on=false;gate.visible=false;
+     const total=race.time+race.penalty;
+     const best=parseFloat(localStorage.getItem('nnd-best')||'1e9');
+     if(total<best)localStorage.setItem('nnd-best',total);
+     raceHud.textContent=`🏁 FINISH ${total.toFixed(1)}s (penalty ${race.penalty}s) · Best ${Math.min(total,best).toFixed(1)}s — Race abar chaple restart`;
+    }else{race.next=worldZ+150;race.gateX=rnd(-2.6,2.6);}}
+   if(race.on)raceHud.textContent=`🏁 Checkpoint ${race.cp}/10 · ${race.time.toFixed(1)}s${race.penalty?` · +${race.penalty}s penalty`:''}`;}}
  worldZ+=speed*dt;
  for(const seg of segments){seg.position.z+=speed*dt;if(seg.position.z>34)seg.position.z-=14*19;}
  for(const d of dashes){d.position.z+=speed*dt;if(d.position.z>18)d.position.z-=44*7.5;}

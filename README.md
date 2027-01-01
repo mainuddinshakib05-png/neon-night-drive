@@ -12,3 +12,7 @@ and an ACES teal/orange colour grade with sliders (press G).
 
 Controls: WASD / arrows to drive, Space brake, 1/2/3/4 = Back/Side/Front/Drive
 views, P photo mode (depth of field), G grade panel. Touch buttons on mobile.
+
+Maps: Neon City, Harbor, Sakura (signs, fog, lamps and props change).
+Modes: Roam (free drive), Race (countdown, 10 checkpoint gates, timer,
+miss penalty, best time saved), Showroom (room with turntable car, 1/2/3 views).
