@@ -42,3 +42,7 @@ speed lines, wall sparks + crash slow motion, skid marks, 3-lap races with
 clean HUD (H), auto quality drop under 42 FPS, and extra car detail
 (interior with seats/dashboard/steering wheel, brake calipers, carbon-fiber
 aero, license plate, rear light bar).
+Dhaka map (inspired by Dhaka street racing videos, original art): UIU / East
+West University / Metro Rail / Expressway / National Parliament signs, moving
+metro train on elevated track, parliament silhouette, lotus sculpture,
+location labels, and a red Dhaka Sedan in the garage.
