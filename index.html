@@ -182,9 +182,9 @@ scene.add(moon,moon.target);
 const signLights=[];for(let i=0;i<9;i++){const L=new THREE.PointLight(0xffffff,0,17,1.9);scene.add(L);signLights.push(L);} // nearest 9 signs = real lights
 
 /* ---------- materials (separate: paint / glass / rubber / metal / trim) ---------- */
-const paint=new THREE.MeshPhysicalMaterial({color:0xc40f3d,metalness:0.5,roughness:0.4,normalMap:flakeTex,normalScale:new THREE.Vector2(.12,.12),
- clearcoat:1,clearcoatRoughness:0.03,envMapIntensity:1.5});                                    // step 2: clear coat
-const glass=new THREE.MeshPhysicalMaterial({color:0x0c1622,metalness:.1,roughness:.06,transparent:true,opacity:.86,clearcoat:1,envMapIntensity:1.8});
+const paint=new THREE.MeshPhysicalMaterial({color:0xc40f3d,metalness:0.65,roughness:0.32,normalMap:flakeTex,normalScale:new THREE.Vector2(.12,.12),
+ clearcoat:1,clearcoatRoughness:0.015,envMapIntensity:2.1});                                    // step 2: clear coat
+const glass=new THREE.MeshPhysicalMaterial({color:0x0a141f,metalness:.35,roughness:.03,transparent:true,opacity:.92,clearcoat:1,envMapIntensity:2.6});
 const trim=new THREE.MeshStandardMaterial({color:0x111318,roughness:.62,metalness:.25});
 const rubber=new THREE.MeshStandardMaterial({color:0x0a0a0c,roughness:.94,roughnessMap:roughTex});
 const metal=new THREE.MeshStandardMaterial({color:0xb9c2cc,roughness:.28,metalness:.95});
@@ -344,7 +344,7 @@ const roadShader={uniforms:{color:{value:null},tDiffuse:{value:null},textureMatr
    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
   void main(){
    vec2 uv=vProj.xy/max(vProj.w,0.0001);
-   float puddle=smoothstep(.52,.74,noise(vWorld.xz*vec2(.16,.055))+ .35*noise(vWorld.xz*vec2(.7,.25)));
+   float puddle=smoothstep(.44,.66,noise(vWorld.xz*vec2(.16,.055))+ .35*noise(vWorld.xz*vec2(.7,.25)));
    float ripple=(noise(vWorld.xz*vec2(2.4,7.)+uTime*.7)-.5)*.006*(1.-puddle);
    vec3 refl=vec3(0.);float wsum=0.;
    for(int i=0;i<9;i++){float t=float(i)/8.-.5;                       // blur mostly vertical -> long light streaks
@@ -355,7 +355,9 @@ const roadShader={uniforms:{color:{value:null},tDiffuse:{value:null},textureMatr
    vec3 V=normalize(cameraPosition-vWorld);
    float fres=pow(1.-max(V.y,0.),3.)*.82+.10;                        // stronger at low viewing angles
    float wet=mix(.38,1.,puddle)*fres;
-   vec3 col=mix(asphalt,refl*1.25,clamp(wet,0.,.94));
+   vec3 col=mix(asphalt,refl*1.45,clamp(wet*1.15,0.,.96));
+   float glint=pow(noise(vWorld.xz*vec2(14.,30.)+uTime*1.6),7.)*puddle*2.2;
+   col+=vec3(1.,.93,.78)*glint;
    col+=vec3(.02,.03,.05)*puddle;
    gl_FragColor=vec4(col,1.);}`};
 const road=new Reflector(new THREE.PlaneGeometry(14,340,1,180),{shader:roadShader,
@@ -952,6 +954,17 @@ const opponents=[];for(let i=0;i<7;i++){const g=trafficCar([0xf59e0b,0x06b6d4,0x
 const _startRace=startRace;startRace=function(){_startRace();
  opponents.forEach((o,i)=>{o.prog=0;o.v=rnd(23,32)+i;o.g.visible=true;});};
 
+{const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(14,32),
+  new THREE.MeshBasicMaterial({color:new THREE.Color(4,3.4,2.2),fog:false,transparent:true,opacity:0}));
+ sunDisc.position.set(-90,72,-260);scene.add(sunDisc);window.__sunDisc=sunDisc;
+ const hemi=new THREE.HemisphereLight(0xbfd9ff,0x3a4a3a,.25);scene.add(hemi);window.__hemi=hemi;
+ const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.82,fog:false});
+ window.__clouds=[];
+ for(let i=0;i<14;i++){const cloud=new THREE.Group();
+  for(let p=0;p<5;p++){const puff=new THREE.Mesh(new THREE.SphereGeometry(rnd(4,9),14,10),cloudMat);
+   puff.scale.y=.42;puff.position.set(p*rnd(3,6)-8,rnd(-1,1.5),rnd(-3,3));cloud.add(puff);}
+  cloud.position.set(rnd(-160,160),rnd(46,78),rnd(-300,-60));cloud.visible=false;
+  scene.add(cloud);window.__clouds.push(cloud);}}
 /* ---------- weather, day/night, audio, camera modes, pause ---------- */
 let weather='rain',dayMode='night',camMode=0,paused=false,manual=false,gear=1,rpm=900,latVel=0,driftScore=0;
 document.getElementById('weatherBtn').onclick=e=>{weather=weather==='rain'?'clear':weather==='clear'?'storm':'rain';
@@ -960,9 +973,12 @@ document.getElementById('weatherBtn').onclick=e=>{weather=weather==='rain'?'clea
 document.getElementById('timeBtn').onclick=e=>{dayMode=dayMode==='night'?'dusk':dayMode==='dusk'?'day':'night';
  e.target.textContent=dayMode==='night'?'🌙 Night':dayMode==='dusk'?'🌇 Dusk':'☀️ Day';
  const m=MAPS[currentMap];
- if(dayMode==='day'){scene.background.set(0x87b5d9);scene.fog.color.set(0xa8c4dc);moon.intensity=2.6;moon.color.set(0xfff2d9);}
- else if(dayMode==='dusk'){scene.background.set(0x3a2340);scene.fog.color.set(0x4a2c44);moon.intensity=1.6;moon.color.set(0xffb37a);}
- else{scene.background.set(m.bg);scene.fog.color.set(m.fog);moon.intensity=1.15;moon.color.set(0x9db8ff);}};
+ if(dayMode==='day'){scene.background.set(0x7fb2dd);scene.fog.color.set(0xa8c4dc);moon.intensity=3.4;moon.color.set(0xfff2d9);
+  window.__sunDisc.material.opacity=1;window.__hemi.intensity=1.15;window.__clouds.forEach(c=>c.visible=true);}
+ else if(dayMode==='dusk'){scene.background.set(0x3a2340);scene.fog.color.set(0x4a2c44);moon.intensity=1.9;moon.color.set(0xffb37a);
+  window.__sunDisc.material.opacity=.85;window.__sunDisc.position.set(-120,26,-260);window.__hemi.intensity=.5;window.__clouds.forEach(c=>c.visible=true);}
+ else{scene.background.set(m.bg);scene.fog.color.set(m.fog);moon.intensity=1.15;moon.color.set(0x9db8ff);
+  window.__sunDisc.material.opacity=0;window.__hemi.intensity=.25;window.__clouds.forEach(c=>c.visible=false);}};
 const CAMNAMES=['Chase','Close chase','Hood','Cockpit'];
 document.getElementById('camBtn').onclick=e=>{camMode=(camMode+1)%4;setView('drive');
  e.target.textContent='🎥 '+CAMNAMES[camMode];};
