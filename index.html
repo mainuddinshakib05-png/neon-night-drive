@@ -491,7 +491,7 @@ const metroTrain=new THREE.Group();
    new THREE.MeshBasicMaterial({color:new THREE.Color(3,2.1,.9)}));
   bulb.position.set(0,1.95,.45);stall.add(bulb);
   stall.position.set(side,0,-26-i*76);stall.rotation.y=side>0?-Math.PI/2:Math.PI/2;dhakaProps.add(stall);}
- const grafTex=makeTex(512,160,(x,w,h)=>{x.fillStyle='#8a8d90';x.fillRect(0,0,w,h);
+ const grafTex=canvasTex(512,160,(x,w,h)=>{x.fillStyle='#8a8d90';x.fillRect(0,0,w,h);
   const cols=['#dc2626','#16a34a','#2563eb','#f59e0b','#db2777'];
   for(let i=0;i<26;i++){x.fillStyle=cols[i%5];x.globalAlpha=.75;
    x.font=`900 ${22+Math.random()*30}px Arial`;
