@@ -424,6 +424,7 @@ const parkedCars=[];for(let i=0;i<7;i++){const p=new THREE.Group();parkedCars.pu
 
 /* Dhaka landmarks: elevated metro track, parliament silhouette, lotus sculpture */
 const dhakaProps=new THREE.Group();dhakaProps.visible=false;scene.add(dhakaProps);
+const flyoverCars=[],trafficLamps=[],billboards=[];
 const metroTrain=new THREE.Group();
 {const beam=new THREE.Mesh(new THREE.BoxGeometry(2.6,.7,30),
   new THREE.MeshStandardMaterial({color:0x3a4149,roughness:.85}));
@@ -520,8 +521,133 @@ const metroTrain=new THREE.Group();
   const shop=rbox(.18,1.0,bd*.8,.03,new THREE.MeshBasicMaterial({color:shopCols[i%5]}),'shop-sign');
   shop.position.set(-side*(bw/2+.1),2.6,0);bld.add(shop);
   bld.position.set(side*rnd(14.5,18),0,14-i*13.5);dhakaProps.add(bld);}}
+{/* Elevated Expressway flyover (right side): deck, barriers, pillars, moving cars */
+ const deckMat=new THREE.MeshStandardMaterial({color:0x343a42,roughness:.85});
+ const barrierMat=new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:.8});
+ for(let i=0;i<12;i++){const z=16-i*30,deck=new THREE.Group();
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(7,.55,30),deckMat);slab.position.y=6.2;deck.add(slab);
+  for(const bx of[-3.35,3.35]){const bar=new THREE.Mesh(new THREE.BoxGeometry(.32,.85,30),barrierMat);
+   bar.position.set(bx,6.9,0);deck.add(bar);}
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.8,1.0,6.2,12),barrierMat);
+  pillar.position.y=3.1;deck.add(pillar);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),
+   new THREE.MeshBasicMaterial({color:new THREE.Color(2.6,2.0,1.1)}));
+  lamp.position.set(-3.2,8.6,-10);deck.add(lamp);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.2,6),deckMat);
+  pole.position.set(-3.2,7.6,-10);deck.add(pole);
+  deck.position.set(12.5,0,z);dhakaProps.add(deck);}
+ for(let i=0;i<6;i++){const fc=new THREE.Group();
+  const fb=rbox(1.7,.62,4.1,.18,new THREE.MeshStandardMaterial({color:[0xe2e8f0,0x1e293b,0xb91c1c,0x2563eb][i%4],roughness:.35,metalness:.5}),'flyover-car');
+  fb.position.y=.45;fc.add(fb);
+  const fcab=rbox(1.5,.55,2.0,.2,new THREE.MeshStandardMaterial({color:0x111827,roughness:.15,metalness:.6}),'flyover-cab');
+  fcab.position.set(0,.95,.1);fc.add(fcab);
+  for(const hx of[-.55,.55]){const hl=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(3,2.6,1.6)}));
+   hl.position.set(hx,.45,-2.05);fc.add(hl);
+   const tl=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(3,.3,.3)}));
+   tl.position.set(hx,.5,2.05);fc.add(tl);}
+  fc.position.set(11.2+(i%2)*2.6,6.5,-20-i*55);fc.userData.flySpeed=14+i*2.5;dhakaProps.add(fc);flyoverCars.push(fc);}
+ /* traffic lights + animated billboards */
+ for(let i=0;i<6;i++){const tl=new THREE.Group(),side=i%2?1:-1;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,4.6,8),
+   new THREE.MeshStandardMaterial({color:0x22262b,roughness:.8}));
+  pole.position.y=2.3;tl.add(pole);
+  const box=rbox(.42,1.15,.3,.05,new THREE.MeshStandardMaterial({color:0x111318,roughness:.7}),'traffic-box');
+  box.position.set(-side*.5,4.35,0);tl.add(box);
+  const cols=[[3,.25,.25],[3,1.8,.3],[.3,3,.8]];
+  cols.forEach((c,k)=>{const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(.25,.25,.25)}));
+   lamp.position.set(-side*.5,4.72-k*.37,-.17);tl.add(lamp);
+   trafficLamps.push({mat:lamp.material,on:new THREE.Color(...c),phase:i});});
+  tl.position.set(side*6.1,0,-30-i*58);dhakaProps.add(tl);}
+ for(let i=0;i<5;i++){const bb=new THREE.Group(),side=i%2?1:-1;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,7,8),
+   new THREE.MeshStandardMaterial({color:0x3a4048,roughness:.8}));
+  pole.position.y=3.5;bb.add(pole);
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(6.4,2.6),
+   new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,.5,1.2)}));
+  screen.position.y=8.2;screen.rotation.y=side>0?-.5:.5;bb.add(screen);
+  billboards.push(screen.material);
+  bb.position.set(side*13,0,-45-i*70);dhakaProps.add(bb);}}
+{/* Dhaka mor (intersections): cross road, zebra crossing, traffic island, name sign */
+ const mors=['KURIL BISWA ROAD','BANANI','MOHAKHALI','FARMGATE','SHAHBAGH','MOTIJHEEL','MIRPUR 10','UTTARA','AGARGAON','SCIENCE LAB','GULISTAN','KAWRAN BAZAR','RAMPURA','BADDA','JATRABARI','AIRPORT ROAD'];
+ const crossMat=new THREE.MeshStandardMaterial({color:0x1b1e24,roughness:.95});
+ const zebraMat=new THREE.MeshBasicMaterial({color:0xd7dde6});
+ for(let i=0;i<8;i++){const mor=new THREE.Group();
+  const cross=new THREE.Mesh(new THREE.PlaneGeometry(46,11),crossMat);
+  cross.rotation.x=-Math.PI/2;cross.position.y=.015;mor.add(cross);
+  for(let zI=0;zI<7;zI++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.85,3.6),zebraMat);
+   stripe.rotation.x=-Math.PI/2;stripe.position.set(-4.2+zI*1.4,.03,7.2);mor.add(stripe);
+   const stripe2=stripe.clone();stripe2.position.z=-7.2;mor.add(stripe2);}
+  const island=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.32,18),
+   new THREE.MeshStandardMaterial({color:0x4b5563,roughness:.9}));
+  island.position.set(0,.16,0);mor.add(island);
+  const signPole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,4.4,8),
+   new THREE.MeshStandardMaterial({color:0x2b3038,roughness:.8}));
+  signPole.position.set(6.3,2.2,6.3);mor.add(signPole);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.75),
+   new THREE.MeshBasicMaterial({map:signTex(mors[i*2%mors.length],'#22c55e'),side:THREE.DoubleSide}));
+  board.position.set(6.3,4.6,6.3);board.rotation.y=-.45;mor.add(board);
+  const board2=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.75),
+   new THREE.MeshBasicMaterial({map:signTex(mors[(i*2+1)%mors.length],'#f59e0b'),side:THREE.DoubleSide}));
+  board2.position.set(-6.3,4.6,-6.3);board2.rotation.y=.45;mor.add(board2);
+  const pole2=signPole.clone();pole2.position.set(-6.3,2.2,-6.3);mor.add(pole2);
+  mor.position.set(0,0,-60-i*44);dhakaProps.add(mor);}}
+{/* university campuses + mosques (original 3D, real names) */
+ const unis=[['UIU','#ef4444'],['EAST WEST UNI','#f8fafc'],['DHAKA UNI','#f59e0b'],
+  ['BUET','#38bdf8'],['NSU','#22c55e'],['BRAC UNI','#a78bfa']];
+ unis.forEach((u,i)=>{const side=i%2?1:-1,campus=new THREE.Group();
+  const main=new THREE.Mesh(new THREE.BoxGeometry(16,11,9),
+   new THREE.MeshStandardMaterial({map:facadeTex(i%2?'#7d7468':'#5f6a72'),roughness:.9}));
+  main.position.y=5.5;main.castShadow=true;campus.add(main);
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(9,7,8),
+   new THREE.MeshStandardMaterial({map:facadeTex('#6a6055'),roughness:.9}));
+  wing.position.set(side*11,3.5,2);campus.add(wing);
+  const gate=rbox(.35,4.6,.35,.05,new THREE.MeshStandardMaterial({color:0xd6d3cd,roughness:.7}),'uni-gate');
+  gate.position.set(-side*9.5,2.3,-4);campus.add(gate);
+  const gate2=gate.clone();gate2.position.z=4;campus.add(gate2);
+  const beam=rbox(.35,.5,8.6,.05,new THREE.MeshStandardMaterial({color:0xd6d3cd,roughness:.7}),'uni-beam');
+  beam.position.set(-side*9.5,4.7,0);campus.add(beam);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.5,2.4),
+   new THREE.MeshBasicMaterial({map:signTex(u[0],u[1]),side:THREE.DoubleSide}));
+  sign.position.set(-side*8.2,9.8,0);sign.rotation.y=side>0?-Math.PI/2:Math.PI/2;campus.add(sign);
+  const lawn=new THREE.Mesh(new THREE.PlaneGeometry(20,16),
+   new THREE.MeshStandardMaterial({color:0x1d4d2b,roughness:1}));
+  lawn.rotation.x=-Math.PI/2;lawn.position.set(-side*4,.02,0);campus.add(lawn);
+  for(let tr=0;tr<5;tr++){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.8,7),
+     new THREE.MeshStandardMaterial({color:0x4a3421,roughness:.95}));
+   trunk.position.set(-side*rnd(6,10),.9,rnd(-6,6));campus.add(trunk);
+   const crown=new THREE.Mesh(new THREE.SphereGeometry(rnd(.9,1.4),12,10),
+     new THREE.MeshStandardMaterial({color:0x166534,roughness:.95}));
+   crown.position.copy(trunk.position);crown.position.y=2.5;campus.add(crown);}
+  campus.position.set(side*24,0,-90-i*58);dhakaProps.add(campus);});
+ for(let i=0;i<4;i++){const side=i%2?1:-1,mosque=new THREE.Group();
+  const hall=new THREE.Mesh(new THREE.BoxGeometry(10,5.5,9),
+   new THREE.MeshStandardMaterial({color:0xe8e2d4,roughness:.85}));
+  hall.position.y=2.75;hall.castShadow=true;mosque.add(hall);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(3.4,24,16,0,Math.PI*2,0,Math.PI/2),
+   new THREE.MeshStandardMaterial({color:0x15803d,roughness:.4,metalness:.35}));
+  dome.position.y=5.5;mosque.add(dome);
+  const crescent=new THREE.Mesh(new THREE.TorusGeometry(.42,.09,8,20,Math.PI*1.45),
+   new THREE.MeshBasicMaterial({color:new THREE.Color(2.4,1.9,.7)}));
+  crescent.position.y=9.5;crescent.rotation.z=Math.PI*.78;mosque.add(crescent);
+  for(const mz of[-5.2,5.2]){const minaret=new THREE.Mesh(new THREE.CylinderGeometry(.55,.75,13,12),
+     new THREE.MeshStandardMaterial({color:0xefe9da,roughness:.85}));
+   minaret.position.set(-side*4.2,6.5,mz);mosque.add(minaret);
+   const balcony=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,.4,12),
+     new THREE.MeshStandardMaterial({color:0xd8d0bc,roughness:.85}));
+   balcony.position.set(-side*4.2,10.6,mz);mosque.add(balcony);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(.85,2.2,12),
+     new THREE.MeshStandardMaterial({color:0x15803d,roughness:.45,metalness:.3}));
+   cap.position.set(-side*4.2,13.9,mz);mosque.add(cap);}
+  for(let wI=0;wI<4;wI++){const win=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.4),
+     new THREE.MeshBasicMaterial({color:new THREE.Color(1.8,1.35,.65)}));
+   win.position.set(-side*5.03,2.8,-3.3+wI*2.2);win.rotation.y=side>0?-Math.PI/2:Math.PI/2;mosque.add(win);}
+  mosque.position.set(side*19,0,-125-i*86);dhakaProps.add(mosque);}}
 let metroZ=-90;
 const dhakaItems=dhakaProps.children.filter(o=>o!==metroTrain).map(o=>({o,bx:o.position.x,by:o.position.y,bz:o.position.z,ry:o.rotation.y}));
+flyoverCars.forEach(fc=>fc.userData.item=dhakaItems.find(it=>it.o===fc));
 /* ---------- rain streaks, brighter inside beams (step 5) ---------- */
 const RAIN=1100,rainPos=new Float32Array(RAIN*6),rainSeed=[];
 for(let i=0;i<RAIN;i++)rainSeed.push([rnd(-16,16),rnd(0,15),rnd(-42,10),rnd(.7,1.3)]);
@@ -918,13 +1044,14 @@ function animate(){requestAnimationFrame(animate);
  if(!manual){gear=1;while(gear<6&&Math.abs(speed)>gearTops[gear])gear++;}
  const gLo=gearTops[gear-1],gHi=gearTops[gear];
  rpm=900+THREE.MathUtils.clamp((Math.abs(speed)-gLo)/Math.max(1,gHi-gLo),0,1)*5600+gas*350;
- const grip=(spec.grip+upgrades.tire*.05)*(weather==='clear'?1:.82);  // wet grip
+ const grip=(spec.grip+upgrades.tire*.05)*(weather==='clear'?1:.82)*(1+Math.abs(speed)*.004); // wet grip + downforce
  const steerIn=right-left;
  steer=THREE.MathUtils.lerp(steer,steerIn,1-Math.pow(.0001,dt));       // fast, responsive steering
  const drifting=hand&&Math.abs(speed)>9&&Math.abs(steer)>.15;
  const latTarget=steer*THREE.MathUtils.clamp(Math.abs(speed)*.24,0,8.2)*grip*(drifting?1.55:1)*Math.sign(speed||1);
  latVel=THREE.MathUtils.lerp(latVel,latTarget,1-Math.pow(drifting?.02:.0005,dt));
  lat=THREE.MathUtils.clamp(lat+latVel*dt,-4.9,4.9);
+ if(Math.abs(lat)>4.15&&mode!=='room'){speed-=speed*.35*dt;shake=.02;} // sidewalk rumble + drag
  if(Math.abs(lat)>=4.89){if(Math.abs(speed)>12)wallHit();latVel*=-.25;speed*=.985;}
  car.position.x=mode==='room'?0:curveAt(worldZ)+lat;
  driftAngle=THREE.MathUtils.lerp(driftAngle,drifting?steer*.5:0,1-Math.pow(.01,dt));
@@ -1101,7 +1228,12 @@ function animate(){requestAnimationFrame(animate);
   {const dd=worldZ-metroZ;
    metroTrain.position.set(-11.5+curveAt(dd),8.9+hillAt(dd),metroZ);
    metroTrain.rotation.y=-Math.atan(curveDeriv(dd));}
-  const labels=['NATIONAL PARLIAMENT','UNITED INTERNATIONAL UNIVERSITY','EAST WEST UNIVERSITY','METRO RAIL','ELEVATED EXPRESSWAY'];
+  {flyoverCars.forEach(fc=>{if(fc.userData.item)fc.userData.item.bz-=fc.userData.flySpeed*dt;});
+   const tt=performance.now()/1000;
+   trafficLamps.forEach((L,i)=>{const cyc=Math.floor(tt/4+L.phase)%3;
+    L.mat.color.copy(i%3===cyc?L.on:new THREE.Color(.22,.22,.22));});
+   billboards.forEach((m,i)=>m.color.setHSL((tt*.05+i*.17)%1,.85,.55));}
+  const labels=['NATIONAL PARLIAMENT','UNITED INTERNATIONAL UNIVERSITY','EAST WEST UNIVERSITY','METRO RAIL','ELEVATED EXPRESSWAY','HATIRJHEEL','GULSHAN','BANANI','FARMGATE','SHAHBAGH','MOTIJHEEL','MIRPUR','UTTARA','KURIL FLYOVER'];
   const li=Math.floor(worldZ/420)%labels.length;
   if(frame%240===0)floatText('📍 '+labels[li]);}
  document.getElementById('kmh').textContent=Math.round(Math.abs(speed)*3.6);
