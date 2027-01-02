@@ -32,3 +32,13 @@ mobile handbrake, Friend Room leave button.
 Honest limits: cars are procedural variants of one detailed model (not GLB
 assets), world is themed endless streets per map (not one connected open
 world), multiplayer is peer-to-peer prototype (no authoritative server).
+
+Arcade upgrade (Forza/Asphalt feel, original cars/art): curved track with
+hills (road, buildings, traffic, gates and multiplayer follow the curve),
+nitro (N / touch flame, filled by drift + near misses, exhaust flames, FOV
+kick), drift angle + combo multiplier with floating points, near-miss bonus,
+speed lines, wall sparks + crash slow motion, skid marks, 3-lap races with
+7 AI opponents and a results screen, main menu + 12 career events with stars,
+clean HUD (H), auto quality drop under 42 FPS, and extra car detail
+(interior with seats/dashboard/steering wheel, brake calipers, carbon-fiber
+aero, license plate, rear light bar).
