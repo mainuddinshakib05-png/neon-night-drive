@@ -47,6 +47,7 @@
  #results{position:fixed;inset:0;z-index:29;display:none;place-items:center;background:rgba(3,5,12,.78)}
  #results .box{text-align:center;background:rgba(8,12,22,.92);border:1px solid rgba(120,220,255,.4);border-radius:20px;padding:28px 40px}
  body.clean #maps,body.clean #modes,body.clean #friend,body.clean #envBar,body.clean #title,body.clean #perf,body.clean #help{display:none!important}
+ body.raceclean #maps,body.raceclean #modes,body.raceclean #friend,body.raceclean #envBar,body.raceclean #title,body.raceclean #perf,body.raceclean #help,body.raceclean #garage,body.raceclean #grade{display:none!important}
  #pauseOv{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(3,5,10,.72);
  font-size:34px;font-weight:900;letter-spacing:.2em}
  #raceHud{top:64px;left:50%;transform:translateX(-50%);text-align:center;font-size:15px;font-weight:800;letter-spacing:.08em}
@@ -711,7 +712,7 @@ const gate=new THREE.Group();
 gate.visible=false;scene.add(gate);
 let race={on:false,count:0,time:0,cp:0,next:0,gateX:0,penalty:0},raceStartZ=0;
 const raceHud=document.getElementById('raceHud'),countEl=document.getElementById('count');
-function startRace(){race={on:true,count:3.2,time:0,cp:0,next:worldZ+150,gateX:rnd(-2.6,2.6),penalty:0};
+function startRace(){document.body.classList.add('raceclean');race={on:true,count:3.2,time:0,cp:0,next:worldZ+150,gateX:rnd(-2.6,2.6),penalty:0};
  speed=0;gate.visible=true;raceStartZ=worldZ;}
 function setMode(m){mode=m;
  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
@@ -724,7 +725,7 @@ function setMode(m){mode=m;
  if(inRoom){speed=0;lat=0;car.position.x=0;setView('side');raceHud.textContent='SHOWROOM — 1/2/3 view, car ghurchhe';}
  else{car.rotation.y=0;raceHud.textContent='';}
  if(m==='race'){setView('drive');startRace();}
- if(m==='roam'){race.on=false;raceHud.textContent='';countEl.textContent='';}}
+ if(m==='roam'){race.on=false;document.body.classList.remove('raceclean');raceHud.textContent='';countEl.textContent='';}}
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 /* ---------- friend room: peer-to-peer (WebRTC via PeerJS), room code ---------- */
 const friendCar=car.clone(true);friendCar.visible=false;scene.add(friendCar);
@@ -943,7 +944,7 @@ function animate(){requestAnimationFrame(animate);
    gate.position.set(curveAt(race.next)+race.gateX,hillAt(race.next),-(race.next-worldZ));gate.rotation.y=-Math.atan(curveDeriv(race.next));
    if(worldZ>=race.next){const hit=Math.abs(lat-race.gateX)<2.3;
     if(!hit)race.penalty+=5;race.cp++;
-    if(race.cp>=30){race.on=false;gate.visible=false;
+    if(race.cp>=30){race.on=false;gate.visible=false;document.body.classList.remove('raceclean');
      const total=race.time+race.penalty;
      const best=parseFloat(localStorage.getItem('nnd-best')||'1e9');
      if(total<best)localStorage.setItem('nnd-best',total);
